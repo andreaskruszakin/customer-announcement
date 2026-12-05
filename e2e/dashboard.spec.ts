@@ -18,6 +18,9 @@ test('the list searches without accents, filters, orders, and keeps all three in
   await nameOnly(page, 'Acme 9')
   await page.goto('/')
 
+  // Under its name a card says when it was edited, and nothing else competes with that.
+  await expect(page.locator('.project-card .card-sub').first()).toHaveText(/^Edited [a-z0-9 ]+$/)
+
   // Newest first until asked otherwise.
   await expect.poll(() => names(page)).toEqual(['Acme 9', 'acme 10', 'Émile Studio', 'Zed'])
   await page.getByRole('radio', { name: 'A to Z' }).click()
