@@ -1,13 +1,15 @@
 import 'dialkit/styles.css'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Field, Group, Segmented, SliderRow, Swatches, SwitchRow, TextRow } from '../components/controls'
+import { Field, Group, SliderRow, Swatches, SwitchRow, TextRow } from '../components/controls'
 import { Icon } from '../components/Icon'
+import { Segmented } from '../components/Segmented'
 import { ExportDialog } from '../components/ExportDialog'
 import { Stage } from '../components/Stage'
 import { PALETTE, SWATCHES, THEMES, nearestPaletteKey, type PaletteKey } from '../lib/brand'
 import { hexToRgb } from '../lib/color'
-import { getLogo, getProject, putLogo, updateProject } from '../lib/db'
+import { getLogo, getProject, importProject, putLogo, updateProject } from '../lib/db'
+import { pullShared, pushShared } from '../lib/share'
 import { canExportVideo, renderThumbnail } from '../lib/export'
 import { ACCEPTED_TYPES, isAcceptedFile, lowContrastShare, prepareLogo, type PreparedLogo } from '../lib/logo'
 import { loadSampleLogo, SAMPLE_LOGOS } from '../lib/samples'
@@ -21,6 +23,12 @@ const CURSOR_OPTIONS: (PaletteKey | 'auto')[] = ['auto', ...SWATCHES.filter((k) 
  * One announcement: the preview on the left, the panel on the right. The panel runs in
  * the order a person works: the logo, the words, the look, then the sizes to export.
  */
+/** Sends this computer's copy of a video to the server. */
+async function pushCurrent(id: string) {
+  const current = await getProject(id)
+  if (current) await pushShared(current, await getLogo(id))
+}
+
 /** Light or dark, as the system has it, and again when it changes. */
 function useSystemTheme(): 'light' | 'dark' {
   const [dark, setDark] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches)
@@ -44,6 +52,11 @@ export function Editor() {
   const [logoName, setLogoName] = useState<string | null>(null)
   const [logoError, setLogoError] = useState<string | null>(null)
   const [saveState, setSaveState] = useState<SaveState>('saved')
+  const [shared, setShared] = useState(false)
+  // Read by the delayed save, which must not restart when sharing turns on.
+  const sharedRef = useRef(false)
+  sharedRef.current = shared
+  const [linkState, setLinkState] = useState<'idle' | 'working' | 'copied' | 'failed'>('idle')
   const [exporting, setExporting] = useState(false)
   const [allSizes, setAllSizes] = useState(false)
   const [samplesOpen, setSamplesOpen] = useState(false)
@@ -54,12 +67,22 @@ export function Editor() {
     if (!id) return
     let cancelled = false
     ;(async () => {
-      const p = await getProject(id)
+      let p = await getProject(id)
+      // A video opened from a link isn't on this computer yet, and a shared one may have
+      // been changed by someone else since. The newer copy wins.
+      if (!p || p.shared) {
+        const remote = await pullShared(id)
+        if (remote && (!p || remote.project.updatedAt > p.updatedAt)) {
+          await importProject(remote.project, remote.logo)
+          p = await getProject(id)
+        }
+      }
       if (cancelled) return
       if (!p) {
         setNotFound(true)
         return
       }
+      setShared(!!p.shared)
       let prepared: PreparedLogo | null = null
       const blob = await getLogo(id)
       if (blob) {
@@ -97,6 +120,7 @@ export function Editor() {
       try {
         const thumbnail = await renderThumbnail(settings, logo)
         await updateProject(id, { settings, name: name.trim() || 'Untitled', logoName, thumbnail })
+        if (sharedRef.current) await pushCurrent(id)
         setSaveState('saved')
       } catch {
         setSaveState('error')
@@ -107,9 +131,34 @@ export function Editor() {
     return () => clearTimeout(t)
   }, [id, settings, name, logo, logoName, logoVersion])
 
+  /** Copies the link, and from then on every save also goes to everyone who has it. */
+  const copyLink = async () => {
+    if (!id) return
+    setLinkState('working')
+    try {
+      await updateProject(id, { shared: true })
+      await pushCurrent(id)
+      setShared(true)
+      await navigator.clipboard?.writeText(location.href).catch(() => {})
+      setLinkState('copied')
+    } catch {
+      if (!shared) await updateProject(id, { shared: false })
+      setLinkState('failed')
+    }
+    setTimeout(() => setLinkState('idle'), 2400)
+  }
+
   // Flush an unsaved change when leaving the editor.
   const pendingSave = useRef<(() => void) | null>(null)
-  useEffect(() => () => pendingSave.current?.(), [])
+  useEffect(() => {
+    // Also when the tab is closed or put away, which never unmounts anything.
+    const flush = () => document.visibilityState === 'hidden' && pendingSave.current?.()
+    document.addEventListener('visibilitychange', flush)
+    return () => {
+      document.removeEventListener('visibilitychange', flush)
+      pendingSave.current?.()
+    }
+  }, [])
 
   const patch = useCallback((change: Partial<Settings>) => {
     setSettings((s) => (s ? { ...s, ...change } : s))
@@ -135,6 +184,8 @@ export function Editor() {
       try {
         const prepared = await prepareLogo(file)
         await putLogo(id, file)
+        // Written now, not with the delayed save: a tab closed straight after choosing a logo keeps it.
+        await updateProject(id, { logoName: file.name })
         setLogo(prepared)
         setLogoName(file.name)
         setLogoVersion((v) => v + 1)
@@ -162,7 +213,7 @@ export function Editor() {
   if (notFound) {
     return (
       <div className="centered">
-        <p>This video isn’t on this computer.</p>
+        <p>This video isn’t here. Its link may be wrong, or nobody has shared it yet.</p>
         <Link to="/" className="button">
           Back to all videos
         </Link>
@@ -192,9 +243,13 @@ export function Editor() {
           </Link>
           <input className="title-input" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} aria-label="Video name" />
           <span className={`save-state ${saveState}`} role="status">
-            {saveState === 'saving' ? 'Saving' : saveState === 'error' ? 'Not saved' : 'Saved on this computer'}
+            {saveState === 'saving' ? 'Saving' : saveState === 'error' ? 'Not saved' : shared ? 'Saved for everyone with the link' : 'Saved on this computer'}
           </span>
         </div>
+        <div className="topbar-actions">
+          <button className="button" onClick={copyLink} disabled={linkState === 'working'} title="Anyone with the link can open this video and change it">
+            {linkState === 'copied' ? 'Link copied' : linkState === 'failed' ? 'Couldn’t share, try again' : 'Copy link'}
+          </button>
         <button
           className="button primary"
           disabled={!logo || selectedFormats.length === 0 || !exportSupported}
@@ -203,6 +258,7 @@ export function Editor() {
         >
           {selectedFormats.length > 1 ? `Export ${selectedFormats.length} videos` : 'Export video'}
         </button>
+        </div>
       </header>
 
       <div className="editor-body">
