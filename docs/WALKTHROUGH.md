@@ -28,7 +28,9 @@ Each walk was done in the running app, in Chromium and WebKit, at desktop width 
 
 **Where it bit:** before a logo was chosen, the loop played an empty sketch behind the words "Drop the customer's logo here", and tldraw's cursor ran over the text. Now the frame rests on the empty canvas and the timeline is dimmed until there is a logo.
 
-**Still open:** Sam's video lives in his browser. Maya cannot open it to fix a typo. Shared storage is the first thing I would build next.
+**Where it bit, second time:** Sam's video lived in his browser, so Maya could not open it to fix a typo. Now he presses "Copy link" and pastes it in Slack. Maya opens the link, the video arrives with its logo, she fixes the caption, and Sam sees the fix when he opens it again. The top bar reads "Saved for everyone with the link" for both of them.
+
+**Still open:** if both edit at the same moment, the last save wins.
 
 ## Steve, founder
 
@@ -41,6 +43,17 @@ Each walk was done in the running app, in Chromium and WebKit, at desktop width 
 5. Presses "Back to the centre" to compare with the default.
 
 **Where it bit:** with a tall logo the customer's cursor tag sat on the caption. The cursor now rests above the caption at every size, and a test holds it there.
+
+## Maya again, three months later
+
+**Goal:** twenty customers in, she needs the Walter P Moore video from spring, and wants to see which drafts never got a logo.
+
+1. Types "walter" in the search. One card is left, and the line beside the filter reads "1 of 20 videos".
+2. Clears it and presses "No logo yet". The drafts are left.
+3. Presses "A to Z". Acme 9 sits before Acme 10, and Émile sits with the E's.
+4. Opens a video and comes back. The filter and the order are as she left them, because they live in the address.
+
+**Where it bit:** the list was newest first and nothing else, and a search for "emile" missed Émile.
 
 ## On a phone
 
@@ -57,5 +70,7 @@ At 390px the preview sits on top and the panel scrolls under it. Two things brok
 | Wide wordmark (Walter P Moore) | Fits inside 72% of the width |
 | A PDF | Refused in words, the old logo kept |
 | No logo yet | An empty canvas, the drop prompt, Export disabled |
-| Seven videos in the list | The grid wraps, and search filters by customer |
+| Twenty videos in the list | The grid wraps, search ignores accents, and a filter with nothing in it offers "Show all videos" |
+| A link nobody shared | "This video isn't here. Its link may be wrong, or nobody has shared it yet." |
+| System in dark | The tool turns dark gray, the video keeps its own canvas colour |
 | Reduced motion | The app's own transitions stop. The preview still plays, because the video is the content |
