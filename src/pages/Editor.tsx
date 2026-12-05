@@ -422,13 +422,13 @@ export function Editor() {
                       checked={checked}
                       onChange={() => patch({ formats: checked ? settings.formats.filter((x) => x !== f.id) : [...settings.formats, f.id] })}
                     />
-                    <RatioIcon w={f.width} h={f.height} />
                     <span className="format-text">
                       <span className="format-title">
                         {f.label} <span className="muted">{f.ratio}</span>
                       </span>
                       <span className="format-use">{f.use}</span>
                     </span>
+                    <RatioIcon w={f.width} h={f.height} />
                   </label>
                 )
               })}
