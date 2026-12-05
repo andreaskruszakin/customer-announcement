@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Icon } from '../components/Icon'
+import { Segmented } from '../components/Segmented'
 import { NewProjectDialog } from '../components/NewProjectDialog'
 import { THEMES } from '../lib/brand'
 import { createProject, deleteProject, duplicateProject, listProjects } from '../lib/db'
@@ -20,10 +21,35 @@ function nameFromFile(fileName: string): string {
     .slice(0, CUSTOMER_MAX)
 }
 
+type Sort = 'recent' | 'name'
+type Show = 'all' | 'shared' | 'no-logo'
+
+/** Lower case with the accents off, so "emile" finds Émile and "zaneta" finds Żaneta. */
+const fold = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ł/gi, 'l')
+    .toLowerCase()
+
 export function Dashboard() {
   const [projects, setProjects] = useState<ProjectRecord[] | null>(null)
   const [creating, setCreating] = useState(false)
-  const [query, setQuery] = useState('')
+  // Search, order and filter live in the address, so Back and a pasted link keep them.
+  const [params, setParams] = useSearchParams()
+  const query = params.get('q') ?? ''
+  const sort: Sort = params.get('sort') === 'name' ? 'name' : 'recent'
+  const show: Show = params.get('show') === 'shared' ? 'shared' : params.get('show') === 'no-logo' ? 'no-logo' : 'all'
+  const setParam = (key: string, value: string, fallback: string) =>
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        if (value === fallback) next.delete(key)
+        else next.set(key, value)
+        return next
+      },
+      { replace: true },
+    )
   const [dragOver, setDragOver] = useState(false)
   const [dropError, setDropError] = useState<string | null>(null)
   const navigate = useNavigate()
@@ -47,10 +73,17 @@ export function Dashboard() {
   useEffect(refresh, [refresh])
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    if (!projects || !q) return projects
-    return projects.filter((p) => p.name.toLowerCase().includes(q))
-  }, [projects, query])
+    if (!projects) return projects
+    const q = fold(query.trim())
+    const shown = projects.filter(
+      (p) =>
+        (show === 'all' || (show === 'shared' ? !!p.shared : !p.logoName)) &&
+        (!q || fold(p.name).includes(q) || fold(p.settings.customer).includes(q)),
+    )
+    // The list arrives newest first; by name it sorts the way a person alphabetises, accents and numbers included.
+    return sort === 'name' ? shown.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })) : shown
+  }, [projects, query, sort, show])
+  const narrowed = !!query.trim() || show !== 'all'
 
   return (
     <div
@@ -87,10 +120,37 @@ export function Dashboard() {
               placeholder="Search by customer"
               aria-label="Search by customer"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => setParam('q', e.target.value, '')}
             />
           )}
         </div>
+
+        {projects && projects.length > 1 && (
+          <div className="toolbar">
+            <Segmented
+              label="Show"
+              value={show}
+              onChange={(v) => setParam('show', v, 'all')}
+              options={[
+                { value: 'all', label: 'All' },
+                { value: 'shared', label: 'Shared' },
+                { value: 'no-logo', label: 'No logo yet' },
+              ]}
+            />
+            <span className="muted toolbar-count" role="status">
+              {narrowed ? `${filtered!.length} of ${projects.length} videos` : `${projects.length} videos`}
+            </span>
+            <Segmented
+              label="Order"
+              value={sort}
+              onChange={(v) => setParam('sort', v, 'recent')}
+              options={[
+                { value: 'recent', label: 'Last edited' },
+                { value: 'name', label: 'A to Z' },
+              ]}
+            />
+          </div>
+        )}
 
         {projects === null ? null : projects.length === 0 ? (
           <div className="empty">
@@ -110,7 +170,14 @@ export function Dashboard() {
             {filtered!.map((p) => (
               <ProjectCard key={p.id} project={p} onChange={refresh} />
             ))}
-            {filtered!.length === 0 && <p className="muted no-results">No video for “{query.trim()}”.</p>}
+            {filtered!.length === 0 && (
+              <div className="no-results">
+                <p className="muted">{query.trim() ? `No video for “${query.trim()}”${show === 'all' ? '' : ' here'}.` : show === 'shared' ? 'No shared videos yet. Copy a video’s link to share it.' : 'Every video has its logo.'}</p>
+                <button className="button" onClick={() => setParams({}, { replace: true })}>
+                  Show all videos
+                </button>
+              </div>
+            )}
           </div>
         )}
       </main>
@@ -145,6 +212,7 @@ function ProjectCard({ project, onChange }: { project: ProjectRecord; onChange: 
             {project.name}
           </div>
           <div className="card-sub">
+            {project.shared && <span className="card-shared">Shared</span>}
             Edited {formatDate(project.updatedAt)}
             {uniqueRatios.length > 0 && <span className="card-ratios">{uniqueRatios.join('  ')}</span>}
           </div>
