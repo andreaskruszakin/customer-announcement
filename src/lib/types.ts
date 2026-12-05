@@ -85,4 +85,6 @@ export interface ProjectRecord {
   logoName: string | null
   /** A small JPEG of the hold frame, as a data URL. */
   thumbnail: string | null
+  /** Saved on the server too, for everyone who has the video's link. */
+  shared?: boolean
 }

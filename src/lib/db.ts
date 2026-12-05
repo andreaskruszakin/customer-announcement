@@ -89,6 +89,7 @@ export async function duplicateProject(id: string): Promise<ProjectRecord | unde
     ...source,
     id: crypto.randomUUID(),
     name: `${source.name} copy`,
+    shared: false,
     createdAt: now,
     updatedAt: now,
   }
@@ -97,6 +98,17 @@ export async function duplicateProject(id: string): Promise<ProjectRecord | unde
   if (logo) await tx.objectStore('logos').put(logo, copy.id)
   await tx.done
   return copy
+}
+
+/** Stores a video that came from its link, replacing any older copy on this computer. */
+export async function importProject(project: ProjectRecord, logo: Blob | undefined): Promise<void> {
+  const stored = logo && (await toStored(logo))
+  const db = await dbPromise
+  const tx = db.transaction(['projects', 'logos'], 'readwrite')
+  await tx.objectStore('projects').put(project)
+  if (stored) await tx.objectStore('logos').put(stored, project.id)
+  else await tx.objectStore('logos').delete(project.id)
+  await tx.done
 }
 
 export async function getLogo(id: string): Promise<Blob | undefined> {
