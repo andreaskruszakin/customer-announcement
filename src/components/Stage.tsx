@@ -3,7 +3,7 @@ import type { PreparedLogo } from '../lib/logo'
 import { logoBounds, prepareBrand, renderFrame } from '../lib/render'
 import { POSTER_TIME, STAGES, T } from '../lib/timeline'
 import { LOOP_SECONDS, type Format, type Settings } from '../lib/types'
-import { Icon } from './controls'
+import { Icon } from './Icon'
 
 const PADDING = 40
 const GAP = 24
@@ -94,11 +94,18 @@ export function Stage({
     let raf = 0
     let last = performance.now()
     let lastReported = -1
+    let drawn: { settings?: Settings; logo?: PreparedLogo | null; time?: number; dpr?: number } = {}
     const tick = (now: number) => {
       const dt = Math.min(0.1, (now - last) / 1000)
       last = now
       if (live.current.playing) live.current.time = (live.current.time + dt) % LOOP_SECONDS
-      draw()
+      // A paused preview costs nothing: a frame is drawn only when something it shows changed.
+      const { settings, logo, time } = live.current
+      const dpr = window.devicePixelRatio
+      if (drawn.settings !== settings || drawn.logo !== logo || drawn.time !== time || drawn.dpr !== dpr) {
+        drawn = { settings, logo, time, dpr }
+        draw()
+      }
       const rounded = Math.round(live.current.time * 30) / 30
       if (rounded !== lastReported) {
         lastReported = rounded

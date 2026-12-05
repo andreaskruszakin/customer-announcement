@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
-import { Icon } from './controls'
+import { Icon } from './Icon'
 
 export function Modal({
   title,
