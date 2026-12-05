@@ -376,17 +376,14 @@ input {
 
 .card-sub {
   display: flex;
+  align-items: baseline;
+  margin-top: 2px;
+  min-height: 20px;
   gap: 8px;
   color: var(--text-2);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-
-.card-ratios {
-  white-space: pre;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .card-menu {
@@ -1346,7 +1343,6 @@ input {
 }
 
 .card-shared {
-  margin-right: 8px;
   padding: 1px 6px;
   border-radius: 5px;
   background: var(--accent-tint);

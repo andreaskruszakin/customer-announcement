@@ -6,7 +6,7 @@ import { NewProjectDialog } from '../components/NewProjectDialog'
 import { THEMES } from '../lib/brand'
 import { createProject, deleteProject, duplicateProject, listProjects } from '../lib/db'
 import { isAcceptedFile } from '../lib/logo'
-import { CUSTOMER_MAX, getFormat, type ProjectRecord } from '../lib/types'
+import { CUSTOMER_MAX, type ProjectRecord } from '../lib/types'
 import lockup from '../assets/tldraw.svg'
 
 /** "walter-p-moore.svg" reads as "Walter P Moore": a dropped file names its own video. */
@@ -198,9 +198,6 @@ function ProjectCard({ project, onChange }: { project: ProjectRecord; onChange: 
     return () => window.removeEventListener('click', close)
   }, [menuOpen])
 
-  const formats = project.settings.formats.map((id) => getFormat(id).ratio)
-  const uniqueRatios = [...new Set(formats)]
-
   return (
     <div className="card project-card">
       <Link to={`/p/${project.id}`} className="card-link">
@@ -214,7 +211,6 @@ function ProjectCard({ project, onChange }: { project: ProjectRecord; onChange: 
           <div className="card-sub">
             {project.shared && <span className="card-shared">Shared</span>}
             Edited {formatDate(project.updatedAt)}
-            {uniqueRatios.length > 0 && <span className="card-ratios">{uniqueRatios.join('  ')}</span>}
           </div>
         </div>
       </Link>
