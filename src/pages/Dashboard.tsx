@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Icon } from '../components/controls'
+import { Icon } from '../components/Icon'
 import { NewProjectDialog } from '../components/NewProjectDialog'
 import { THEMES } from '../lib/brand'
 import { createProject, deleteProject, duplicateProject, listProjects } from '../lib/db'
