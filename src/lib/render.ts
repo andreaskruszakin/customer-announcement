@@ -335,24 +335,43 @@ function write(ctx: CanvasRenderingContext2D, text: string, x: number, y: number
   ctx.restore()
 }
 
-/** How far the sketch has given way to the real logo: 0 sketch, 1 logo. */
-const realness = (t: number) => clamp01((t - T.real) / 0.14)
+/** How long the sketch takes to become the logo. */
+const MORPH = 0.34
 
+/** How far the sketch has given way to the real logo: 0 sketch, 1 logo. */
+const realness = (t: number) => easeOut(clamp01((t - T.real) / MORPH))
+
+/**
+ * The reveal is a match cut. The drawn box pulls in to the logo's own bounds, the same
+ * bounds the selection box tightens to, and the handwritten name stretches to the logo's
+ * width as it fades. So the sketch reads as turning into the logo, never as one picture
+ * swapped for another.
+ */
 function drawSketch(ctx: CanvasRenderingContext2D, scene: Scene, t: number) {
-  const gone = realness(t)
-  if (gone >= 1) return
-  const { box, label, theme } = scene
-  ctx.save()
-  // The sketch lets go as the logo lands: it swells a touch and fades.
+  const g = realness(t)
+  if (g >= 1) return
+  const { box, label, logoRect, theme } = scene
   const cx = box.x + box.w / 2
   const cy = box.y + box.h / 2
-  const k = 1 + 0.03 * gone
-  ctx.translate(cx, cy)
+  const tx = logoRect.x + logoRect.w / 2
+  const ty = logoRect.y + logoRect.h / 2
+  const mix = (a: number, b: number) => a + (b - a) * g
+  ctx.fillStyle = theme.ink
+
+  ctx.save()
+  ctx.globalAlpha = 1 - clamp01(g * 1.5)
+  ctx.translate(mix(cx, tx), mix(cy, ty))
+  ctx.scale(mix(1, logoRect.w / box.w), mix(1, logoRect.h / box.h))
+  ctx.translate(-cx, -cy)
+  stroke(ctx, scene, 'box', scene.boxStroke, easePen(span(t, T.box)), scene.penSize)
+  ctx.restore()
+
+  ctx.save()
+  ctx.globalAlpha = 1 - clamp01(g * 2.2)
+  const k = mix(1, logoRect.w / Math.max(1, label.width))
+  ctx.translate(mix(cx, tx), mix(cy, ty))
   ctx.scale(k, k)
   ctx.translate(-cx, -cy)
-  ctx.globalAlpha = 1 - gone
-  ctx.fillStyle = theme.ink
-  stroke(ctx, scene, 'box', scene.boxStroke, easePen(span(t, T.box)), scene.penSize)
   write(ctx, label.text, label.x, label.y, label.size, label.width, span(t, T.label))
   ctx.restore()
 }
@@ -384,10 +403,11 @@ function drawLogo(ctx: CanvasRenderingContext2D, scene: Scene, t: number, logo: 
   const since = t - T.real
   if (since <= 0) return
   const { logoRect: r, theme } = scene
-  // Arrives small and settles with one soft overshoot, like something dropped on a canvas.
-  const k = 1 - 0.09 * Math.exp(-9 * since) * Math.cos(15 * since)
+  // Grows out of the handwriting it replaces, then settles with one soft overshoot.
+  const from = clamp01(scene.label.width / r.w)
+  const k = 1 - (1 - from) * 0.5 * Math.exp(-11 * since) - 0.05 * Math.exp(-8 * since) * Math.sin(16 * since)
   ctx.save()
-  ctx.globalAlpha = clamp01(since / 0.12)
+  ctx.globalAlpha = clamp01((since - 0.03) / 0.16)
   ctx.translate(r.x + r.w / 2, r.y + r.h / 2)
   ctx.scale(k, k)
   if (logo) {
@@ -403,7 +423,7 @@ function drawLogo(ctx: CanvasRenderingContext2D, scene: Scene, t: number, logo: 
 function drawSelection(ctx: CanvasRenderingContext2D, scene: Scene, t: number) {
   if (t < T.select || t > T.deselect + 0.12) return
   const { box, logoRect, theme, m } = scene
-  const tighten = easeOut(clamp01((t - T.real) / 0.26))
+  const tighten = realness(t)
   const pad = 0.012 * m
   const from = { x: box.x - pad, y: box.y - pad, w: box.w + pad * 2, h: box.h + pad * 2 }
   const to = { x: logoRect.x - pad, y: logoRect.y - pad, w: logoRect.w + pad * 2, h: logoRect.h + pad * 2 }
