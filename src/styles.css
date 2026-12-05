@@ -40,40 +40,6 @@
   --font: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', system-ui, sans-serif;
 }
 
-/* Dark follows the system. Every neutral stays a gray with no hue; only the accent has one. */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --ground: #161616;
-    --panel: #1f1f1f;
-    --card: #262626;
-    --text: #ededed;
-    --text-2: #a3a3a3;
-    --ink: 255, 255, 255;
-    --accent: #5b7bf0;
-    --accent-hover: #6f8bf3;
-    --accent-tint: rgba(91, 123, 240, 0.18);
-    --danger: #ff7b7b;
-    --warn-tint: rgba(241, 172, 75, 0.14);
-    --warn: #f1ac4b;
-    --button-hover: #303030;
-    --sample: #d0d0d3;
-    --sample-hover: #e0e0e3;
-    --scrim: rgba(0, 0, 0, 0.55);
-    --shadow-edge: 0 0 0 0.5px rgba(255, 255, 255, 0.16);
-    --shadow-card: 0 0 0 0.5px rgba(255, 255, 255, 0.13), 0 1px 2px rgba(0, 0, 0, 0.3);
-    --shadow-float: 0 0 0 0.5px rgba(255, 255, 255, 0.14), 0 12px 32px -8px rgba(0, 0, 0, 0.6), 0 2px 4px rgba(0, 0, 0, 0.3);
-    color-scheme: dark;
-  }
-  /* tldraw's lockup is drawn in black. */
-  .brand img {
-    filter: invert(1);
-  }
-  /* A customer's logo is usually dark, so its chip stays light. */
-  .logo-file-thumb {
-    background: #e4e4e6;
-  }
-}
-
 * {
   box-sizing: border-box;
 }
@@ -1337,4 +1303,91 @@ input {
     left: auto !important;
     right: 0;
   }
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* ── The list's toolbar ── */
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-bottom: 16px;
+}
+
+.toolbar .segmented {
+  height: 32px;
+}
+
+.toolbar .segmented button {
+  flex: none;
+  padding: 0 12px;
+}
+
+.toolbar-count {
+  margin-right: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.no-results {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 12px;
+  padding: 0 8px;
+}
+
+.card-shared {
+  margin-right: 8px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--accent-tint);
+  color: var(--accent);
+  font-weight: 500;
+}
+
+/* Dark follows the system. Every neutral stays a gray with no hue; only the accent has one. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #161616;
+    --panel: #1f1f1f;
+    --card: #262626;
+    --text: #ededed;
+    --text-2: #a3a3a3;
+    --ink: 255, 255, 255;
+    --accent: #5b7bf0;
+    --accent-hover: #6f8bf3;
+    --accent-tint: rgba(91, 123, 240, 0.18);
+    --danger: #ff7b7b;
+    --warn-tint: rgba(241, 172, 75, 0.14);
+    --warn: #f1ac4b;
+    --button-hover: #303030;
+    --sample: #d0d0d3;
+    --sample-hover: #e0e0e3;
+    --scrim: rgba(0, 0, 0, 0.55);
+    --shadow-edge: 0 0 0 0.5px rgba(255, 255, 255, 0.16);
+    --shadow-card: 0 0 0 0.5px rgba(255, 255, 255, 0.13), 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-float: 0 0 0 0.5px rgba(255, 255, 255, 0.14), 0 12px 32px -8px rgba(0, 0, 0, 0.6), 0 2px 4px rgba(0, 0, 0, 0.3);
+    color-scheme: dark;
+  }
+  /* tldraw's lockup is drawn in black. */
+  .brand img {
+    filter: invert(1);
+  }
+  /* A customer's logo is usually dark, so its chip stays light. */
+  .logo-file-thumb {
+    background: #e4e4e6;
+  }
+}
+
+/* The search field clears with the keyboard; the system's own clear button is left out. */
+.search::-webkit-search-cancel-button {
+  appearance: none;
 }
