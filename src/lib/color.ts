@@ -13,17 +13,6 @@ export function rgbToHex([r, g, b]: RGB): string {
   return `#${c(r)}${c(g)}${c(b)}`
 }
 
-export function withAlpha(hex: string, alpha: number): string {
-  const [r, g, b] = hexToRgb(hex)
-  return `rgba(${r}, ${g}, ${b}, ${Math.max(0, Math.min(1, alpha))})`
-}
-
-export function mix(a: string, b: string, t: number): string {
-  const ca = hexToRgb(a)
-  const cb = hexToRgb(b)
-  return rgbToHex([ca[0] + (cb[0] - ca[0]) * t, ca[1] + (cb[1] - ca[1]) * t, ca[2] + (cb[2] - ca[2]) * t])
-}
-
 export function luminance(rgb: RGB): number {
   const [r, g, b] = rgb.map((v) => {
     const c = v / 255
@@ -36,15 +25,6 @@ export function contrastRatio(a: RGB, b: RGB): number {
   const la = luminance(a)
   const lb = luminance(b)
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)
-}
-
-export function isDark(hex: string): boolean {
-  return luminance(hexToRgb(hex)) < 0.4
-}
-
-/** Text color that reads well on the given background. */
-export function readableOn(hex: string): string {
-  return isDark(hex) ? '#ffffff' : '#141414'
 }
 
 export function saturation([r, g, b]: RGB): number {

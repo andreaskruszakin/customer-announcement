@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { downloadBlob, exportVideo, fileNameFor } from '../lib/export'
 import type { PreparedLogo } from '../lib/logo'
-import { LOOP_SECONDS, type Format, type Settings } from '../lib/types'
+import { FPS, LOOP_SECONDS, type Format, type Settings } from '../lib/types'
 import { Modal } from './Modal'
 
 type JobState =
@@ -71,7 +71,7 @@ export function ExportDialog({
       footer={
         <>
           <span className="muted">
-            {LOOP_SECONDS}s loop · 30 fps · H.264 MP4
+            {LOOP_SECONDS} second loop, {FPS} fps, H.264 MP4
           </span>
           <button className={`button ${finished ? 'primary' : ''}`} onClick={onClose}>
             {finished ? 'Done' : 'Cancel'}
@@ -88,12 +88,12 @@ export function ExportDialog({
                 <div className="export-title">
                   {f.label} <span className="muted">{f.ratio}</span>
                 </div>
-                <div className="muted small">
-                  {f.width}×{f.height}
+                <div className="muted small tabular">
+                  {f.width} × {f.height}
                 </div>
               </div>
               <div className="export-status">
-                {job.status === 'queued' && <span className="muted small">Waiting…</span>}
+                {job.status === 'queued' && <span className="muted small">Waiting</span>}
                 {job.status === 'rendering' && (
                   <div className="progress" aria-label="Progress">
                     <div className="progress-bar" style={{ width: `${Math.round(job.progress * 100)}%` }} />
@@ -110,7 +110,7 @@ export function ExportDialog({
           )
         })}
       </ul>
-      <p className="muted small">Files download automatically as each one finishes. Keep this tab open until they're all done.</p>
+      <p className="muted small">Each file downloads as it finishes. Keep this tab open until all of them are done.</p>
     </Modal>
   )
 }
