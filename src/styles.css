@@ -9,10 +9,18 @@
   --card: #ffffff;
   --text: #1d1d1d;
   --text-2: #66666b;
-  --hairline: rgba(0, 0, 0, 0.09);
-  --fill: rgba(0, 0, 0, 0.035);
-  --fill-hover: rgba(0, 0, 0, 0.06);
-  --fill-active: rgba(0, 0, 0, 0.09);
+  /* The colour grays are mixed from: black on a light ground, white on a dark one. */
+  --ink: 0, 0, 0;
+  --hairline: rgba(var(--ink), 0.09);
+  --fill: rgba(var(--ink), 0.035);
+  --fill-hover: rgba(var(--ink), 0.06);
+  --fill-active: rgba(var(--ink), 0.09);
+  --edge: rgba(var(--ink), 0.16);
+  --button-hover: #f6f6f6;
+  --sample: #b9b9bd;
+  --sample-hover: #a9a9ae;
+  --scrim: rgba(0, 0, 0, 0.28);
+  color-scheme: light;
   --accent: #4465e9;
   --accent-hover: #3a58d6;
   --accent-tint: rgba(68, 101, 233, 0.1);
@@ -30,6 +38,40 @@
 
   --ease-move: cubic-bezier(0.22, 1, 0.36, 1);
   --font: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', system-ui, sans-serif;
+}
+
+/* Dark follows the system. Every neutral stays a gray with no hue; only the accent has one. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #161616;
+    --panel: #1f1f1f;
+    --card: #262626;
+    --text: #ededed;
+    --text-2: #a3a3a3;
+    --ink: 255, 255, 255;
+    --accent: #5b7bf0;
+    --accent-hover: #6f8bf3;
+    --accent-tint: rgba(91, 123, 240, 0.18);
+    --danger: #ff7b7b;
+    --warn-tint: rgba(241, 172, 75, 0.14);
+    --warn: #f1ac4b;
+    --button-hover: #303030;
+    --sample: #d0d0d3;
+    --sample-hover: #e0e0e3;
+    --scrim: rgba(0, 0, 0, 0.55);
+    --shadow-edge: 0 0 0 0.5px rgba(255, 255, 255, 0.16);
+    --shadow-card: 0 0 0 0.5px rgba(255, 255, 255, 0.13), 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-float: 0 0 0 0.5px rgba(255, 255, 255, 0.14), 0 12px 32px -8px rgba(0, 0, 0, 0.6), 0 2px 4px rgba(0, 0, 0, 0.3);
+    color-scheme: dark;
+  }
+  /* tldraw's lockup is drawn in black. */
+  .brand img {
+    filter: invert(1);
+  }
+  /* A customer's logo is usually dark, so its chip stays light. */
+  .logo-file-thumb {
+    background: #e4e4e6;
+  }
 }
 
 * {
@@ -118,7 +160,7 @@ input {
 }
 
 .button:hover:not(:disabled) {
-  background: #f6f6f6;
+  background: var(--button-hover);
   transition-duration: 90ms;
 }
 
@@ -205,7 +247,7 @@ input {
   height: 52px;
   padding: 0 12px 0 10px;
   background: var(--panel);
-  box-shadow: 0 0.5px 0 rgba(0, 0, 0, 0.16);
+  box-shadow: 0 0.5px 0 var(--edge);
   position: relative;
   z-index: 2;
 }
@@ -336,7 +378,7 @@ input {
   place-items: center;
   overflow: hidden;
   border-radius: var(--radius-card) var(--radius-card) 0 0;
-  box-shadow: 0 0.5px 0 rgba(0, 0, 0, 0.14);
+  box-shadow: 0 0.5px 0 var(--edge);
 }
 
 .thumb img {
@@ -490,7 +532,7 @@ input {
   display: grid;
   place-items: center;
   padding: 16px;
-  background: rgba(0, 0, 0, 0.28);
+  background: var(--scrim);
   animation: fade 160ms ease-out;
 }
 
@@ -536,7 +578,7 @@ input {
   justify-content: space-between;
   gap: 12px;
   padding: 12px 20px;
-  box-shadow: 0 -0.5px 0 rgba(0, 0, 0, 0.16);
+  box-shadow: 0 -0.5px 0 var(--edge);
 }
 
 /* ── Editor ── */
@@ -792,10 +834,10 @@ input {
   min-height: 0;
   overflow-y: auto;
   scrollbar-width: thin;
-  scrollbar-color: rgba(0, 0, 0, 0.18) transparent;
+  scrollbar-color: rgba(var(--ink), 0.18) transparent;
   padding: 10px 10px 24px;
   background: var(--panel);
-  box-shadow: -0.5px 0 0 rgba(0, 0, 0, 0.16);
+  box-shadow: -0.5px 0 0 var(--edge);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1054,13 +1096,13 @@ input {
   padding: 10px 12px;
   border: 0;
   border-radius: var(--radius-control);
-  background: #b9b9bd;
+  background: var(--sample);
   cursor: pointer;
   transition: background 140ms ease-out;
 }
 
 .sample:hover {
-  background: #a9a9ae;
+  background: var(--sample-hover);
   transition-duration: 90ms;
 }
 
@@ -1146,7 +1188,7 @@ input {
 .dialkit-root[data-theme] {
   --dial-surface: var(--fill);
   --dial-surface-hover: var(--fill-hover);
-  --dial-surface-active: rgba(0, 0, 0, 0.05);
+  --dial-surface-active: rgba(var(--ink), 0.05);
   --dial-surface-subtle: var(--hairline);
   --dial-text-root: var(--text);
   --dial-text-section: var(--text-2);
@@ -1154,9 +1196,9 @@ input {
   --dial-text-focus: var(--text);
   --dial-text-primary: var(--text);
   --dial-text-secondary: var(--text-2);
-  --dial-text-tertiary: #9a9a9e;
+  --dial-text-tertiary: var(--text-2);
   --dial-border: var(--hairline);
-  --dial-border-hover: rgba(0, 0, 0, 0.12);
+  --dial-border-hover: rgba(var(--ink), 0.12);
   --dial-focus-ring: var(--accent);
   --dial-row-height: var(--row);
   --dial-radius: var(--radius-control);
@@ -1207,7 +1249,7 @@ input {
 }
 
 .export-item + .export-item {
-  box-shadow: 0 -0.5px 0 rgba(0, 0, 0, 0.16);
+  box-shadow: 0 -0.5px 0 var(--edge);
 }
 
 .export-title {
@@ -1255,7 +1297,7 @@ input {
   }
 
   .panel {
-    box-shadow: 0 -0.5px 0 rgba(0, 0, 0, 0.16);
+    box-shadow: 0 -0.5px 0 var(--edge);
     padding-bottom: calc(24px + env(safe-area-inset-bottom));
   }
 
