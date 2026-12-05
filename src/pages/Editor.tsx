@@ -19,7 +19,20 @@ const CURSOR_OPTIONS: (PaletteKey | 'auto')[] = ['auto', ...SWATCHES.filter((k) 
  * One announcement: the preview on the left, the panel on the right. The panel runs in
  * the order a person works: the logo, the words, the look, then the sizes to export.
  */
+/** Light or dark, as the system has it, and again when it changes. */
+function useSystemTheme(): 'light' | 'dark' {
+  const [dark, setDark] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches)
+  useEffect(() => {
+    const query = matchMedia('(prefers-color-scheme: dark)')
+    const onChange = () => setDark(query.matches)
+    query.addEventListener('change', onChange)
+    return () => query.removeEventListener('change', onChange)
+  }, [])
+  return dark ? 'dark' : 'light'
+}
+
 export function Editor() {
+  const systemTheme = useSystemTheme()
   const { id } = useParams<{ id: string }>()
   const [project, setProject] = useState<ProjectRecord | null>(null)
   const [notFound, setNotFound] = useState(false)
@@ -225,7 +238,7 @@ export function Editor() {
           <Stage settings={settings} logo={logo} formats={stageFormats} onChange={patch} onDropFile={handleFile} />
         </main>
 
-        <aside className="panel dialkit-root" data-theme="light" aria-label="Settings">
+        <aside className="panel dialkit-root" data-theme={systemTheme} aria-label="Settings">
           <Group title="Logo">
             <input
               ref={fileInput}
