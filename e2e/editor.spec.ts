@@ -91,3 +91,20 @@ test('export writes an 8 second, 60 fps H.264 MP4 at the chosen size', async ({ 
 })
 
 test.use({ acceptDownloads: true })
+
+// An outlined square beside a checkbox reads as a second checkbox, so in a size row the
+// checkbox is the only box left of the name and the shape sits past the text.
+test('a size row keeps its shape icon at the far edge, away from the checkbox', async ({ page }) => {
+  await newVideo(page, 'Replit', 'replit.svg')
+  const rows = await page.locator('.format').evaluateAll((els) =>
+    els.map((el) => {
+      const x = (sel: string) => el.querySelector(sel)!.getBoundingClientRect()
+      return { check: x('input').right, text: x('.format-text'), icon: x('.ratio-icon').left }
+    }),
+  )
+  expect(rows.length).toBeGreaterThan(2)
+  for (const r of rows) {
+    expect(r.text.left - r.check).toBeLessThan(16)
+    expect(r.icon).toBeGreaterThanOrEqual(r.text.right)
+  }
+})
