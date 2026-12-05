@@ -2,7 +2,7 @@
 
 A tool tldraw's sales and marketing team can use to announce a new customer: drop in a logo, get an 8 second loop, export it as MP4.
 
-Live: PREVIEW_URL
+Live: https://tldraw-customer-announcement.vercel.app
 
 ![The loop, made for Replit](docs/demo.gif)
 
