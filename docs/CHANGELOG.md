@@ -1,5 +1,10 @@
 # Changelog
 
+## 05-12-2026, third pass
+
+- The shape icon in "Sizes to export" moved to the right edge of its row. `Editor.tsx` (the `.format` row), `.format-text` in `src/styles.css`. Solves: an outlined square beside a checkbox read as a second checkbox.
+- The README sets each screen beside the prototype it started from. `README.md`, `docs/screenshots/`.
+
 ## 05-12-2026, second pass
 
 - The reveal is a match cut: the sketch pulls in to the logo's bounds as the logo grows out of the handwriting. `drawSketch`, `drawLogo`, `drawSelection` in `src/lib/render.ts`. Solves: the reveal was two pictures swapped.
