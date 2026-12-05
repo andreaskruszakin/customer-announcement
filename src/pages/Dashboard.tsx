@@ -5,7 +5,7 @@ import { NewProjectDialog } from '../components/NewProjectDialog'
 import { THEMES } from '../lib/brand'
 import { createProject, deleteProject, duplicateProject, listProjects } from '../lib/db'
 import { isAcceptedFile } from '../lib/logo'
-import { getFormat, type ProjectRecord } from '../lib/types'
+import { CUSTOMER_MAX, getFormat, type ProjectRecord } from '../lib/types'
 import lockup from '../assets/tldraw.svg'
 
 /** "walter-p-moore.svg" reads as "Walter P Moore": a dropped file names its own video. */
@@ -17,7 +17,7 @@ function nameFromFile(fileName: string): string {
     .filter(Boolean)
     .map((word) => word[0].toUpperCase() + word.slice(1))
     .join(' ')
-    .slice(0, 28)
+    .slice(0, CUSTOMER_MAX)
 }
 
 export function Dashboard() {

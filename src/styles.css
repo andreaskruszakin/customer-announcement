@@ -704,6 +704,10 @@ input {
   padding: 4px 16px 12px;
 }
 
+.timeline.idle {
+  opacity: 0.4;
+}
+
 .timeline-main {
   flex: 1;
   min-width: 0;
@@ -1272,5 +1276,23 @@ input {
   *::after {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+/* On a phone the short beats have no room for a name, so only the current one is named. */
+@media (max-width: 720px) {
+  .stage-frame figcaption span {
+    display: none;
+  }
+  .timeline-labels button:not(.current) {
+    visibility: hidden;
+  }
+  .timeline-labels button.current {
+    width: auto !important;
+    overflow: visible;
+  }
+  .timeline-labels button.current:last-child {
+    left: auto !important;
+    right: 0;
   }
 }

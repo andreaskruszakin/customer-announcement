@@ -79,7 +79,8 @@ export function Stage({
       const ctx = canvas.getContext('2d')!
       const scale = pw / format.width
       ctx.setTransform(scale, 0, 0, scale, 0, 0)
-      renderFrame(ctx, format.width, format.height, time / LOOP_SECONDS, settings, logo)
+      // With no logo there is nothing to reveal, so the frame rests on the empty canvas.
+      renderFrame(ctx, format.width, format.height, logo ? time / LOOP_SECONDS : 0, settings, logo)
     }
   }
 
@@ -251,7 +252,7 @@ export function Stage({
         </div>
       </div>
 
-      <Timeline time={time} playing={playing} onPlay={() => setPlaying((p) => !p)} onSeek={seek} />
+      <Timeline time={logo ? time : 0} playing={playing && !!logo} idle={!logo} onPlay={() => setPlaying((p) => !p)} onSeek={seek} />
     </div>
   )
 }
@@ -260,7 +261,7 @@ export function Stage({
  * Play, a scrubber and the loop's beats. The beats come from the same file the renderer
  * times itself by, so pressing one always lands on that moment of the video.
  */
-function Timeline({ time, playing, onPlay, onSeek }: { time: number; playing: boolean; onPlay: () => void; onSeek: (s: number) => void }) {
+function Timeline({ time, playing, idle, onPlay, onSeek }: { time: number; playing: boolean; idle: boolean; onPlay: () => void; onSeek: (s: number) => void }) {
   const track = useRef<HTMLDivElement>(null)
   const fromPointer = (e: PointerEvent) => {
     const rect = track.current!.getBoundingClientRect()
@@ -281,7 +282,7 @@ function Timeline({ time, playing, onPlay, onSeek }: { time: number; playing: bo
   const current = STAGES.find((s) => time >= s.start && time < s.end) ?? STAGES[0]
 
   return (
-    <div className="timeline">
+    <div className={idle ? 'timeline idle' : 'timeline'} inert={idle}>
       <button className="button icon-only" onClick={onPlay} aria-label={playing ? 'Pause' : 'Play'} title={playing ? 'Pause (Space)' : 'Play (Space)'}>
         <Icon name={playing ? 'pause' : 'play'} />
       </button>

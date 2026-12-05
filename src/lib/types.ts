@@ -4,6 +4,9 @@ export const LOOP_SECONDS = 8
 export const FPS = 60
 export const FRAME_COUNT = LOOP_SECONDS * FPS
 
+/** Longest customer name the sketch, the cursor tag and the caption all still fit. */
+export const CUSTOMER_MAX = 40
+
 export type CanvasTheme = 'light' | 'dark'
 /** `auto` keeps the logo's own colours unless too much of it would vanish into the canvas. */
 export type LogoTone = 'auto' | 'original' | 'ink'

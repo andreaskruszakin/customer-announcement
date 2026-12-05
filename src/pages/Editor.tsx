@@ -9,7 +9,7 @@ import { getLogo, getProject, putLogo, updateProject } from '../lib/db'
 import { canExportVideo, renderThumbnail } from '../lib/export'
 import { ACCEPTED_TYPES, isAcceptedFile, lowContrastShare, prepareLogo, type PreparedLogo } from '../lib/logo'
 import { loadSampleLogo, SAMPLE_LOGOS } from '../lib/samples'
-import { FORMATS, defaultCaption, getFormat, type CanvasTheme, type LogoTone, type ProjectRecord, type Settings } from '../lib/types'
+import { CUSTOMER_MAX, FORMATS, defaultCaption, getFormat, type CanvasTheme, type LogoTone, type ProjectRecord, type Settings } from '../lib/types'
 
 type SaveState = 'saved' | 'saving' | 'error'
 
@@ -306,9 +306,9 @@ export function Editor() {
           </Group>
 
           <Group title="Words">
-            <TextRow label="Customer" value={settings.customer} max={28} placeholder="Acme" onChange={renameCustomer} />
+            <TextRow label="Customer" value={settings.customer} max={CUSTOMER_MAX} placeholder="Acme" onChange={renameCustomer} />
             <TextRow label="Note" value={settings.note} max={22} placeholder="No note" onChange={(v) => patch({ note: v })} />
-            <TextRow label="Caption" value={settings.caption} max={56} placeholder="No caption" onChange={(v) => patch({ caption: v })} />
+            <TextRow label="Caption" value={settings.caption} max={64} placeholder="No caption" onChange={(v) => patch({ caption: v })} />
           </Group>
 
           <Group
