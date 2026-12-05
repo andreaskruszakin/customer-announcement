@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { CUSTOMER_MAX } from '../lib/types'
 import { useNavigate } from 'react-router-dom'
 import { createProject } from '../lib/db'
 import { Modal } from './Modal'
@@ -20,16 +21,16 @@ export function NewProjectDialog({ onClose }: { onClose: () => void }) {
     <Modal title="New video" onClose={onClose}>
       <form onSubmit={submit}>
         <label className="field">
-          <span className="field-label">Name</span>
+          <span className="field-label">Customer</span>
           <input
             className="input"
             autoFocus
-            placeholder="e.g. Acme Corp announcement"
+            placeholder="Acme"
             value={name}
-            maxLength={80}
+            maxLength={CUSTOMER_MAX}
             onChange={(e) => setName(e.target.value)}
           />
-          <span className="field-hint">Usually the customer's name. You can change it later.</span>
+          <span className="field-hint">Their name as they write it. It goes in the video, and you can change it later.</span>
         </label>
         <div className="modal-actions">
           <button type="button" className="button" onClick={onClose}>

@@ -1,10 +1,22 @@
 import { openDB, type DBSchema } from 'idb'
-import { DEFAULT_SETTINGS, type ProjectRecord, type Settings } from './types'
+import { DEFAULT_SETTINGS, defaultCaption, type ProjectRecord, type Settings } from './types'
 
 interface Schema extends DBSchema {
   projects: { key: string; value: ProjectRecord }
-  logos: { key: string; value: Blob }
+  logos: { key: string; value: StoredFile | Blob }
 }
+
+/**
+ * A logo as bytes plus its type. Safari in a private window refuses to put a Blob in
+ * IndexedDB, and bytes go in everywhere. A Blob from an older save still reads back.
+ */
+interface StoredFile {
+  type: string
+  bytes: ArrayBuffer
+}
+
+const toStored = async (blob: Blob): Promise<StoredFile> => ({ type: blob.type, bytes: await blob.arrayBuffer() })
+const fromStored = (value: StoredFile | Blob): Blob => (value instanceof Blob ? value : new Blob([value.bytes], { type: value.type }))
 
 const dbPromise = openDB<Schema>('logo-loops', 1, {
   upgrade(db) {
@@ -27,19 +39,23 @@ export async function getProject(id: string): Promise<ProjectRecord | undefined>
   return { ...p, settings: { ...DEFAULT_SETTINGS, ...p.settings } }
 }
 
-export async function createProject(name: string): Promise<ProjectRecord> {
+/** A new video starts from the customer's name: it is the title, the handwriting and the caption. */
+export async function createProject(name: string, logo?: File): Promise<ProjectRecord> {
   const now = Date.now()
+  const customer = name.trim() || 'Untitled'
   const project: ProjectRecord = {
     id: crypto.randomUUID(),
-    name: name.trim() || 'Untitled',
+    name: customer,
     createdAt: now,
     updatedAt: now,
-    settings: { ...DEFAULT_SETTINGS },
-    logoName: null,
+    settings: { ...DEFAULT_SETTINGS, customer, caption: defaultCaption(customer) },
+    logoName: logo?.name ?? null,
     thumbnail: null,
   }
+  const stored = logo && (await toStored(logo))
   const db = await dbPromise
   await db.put('projects', project)
+  if (stored) await db.put('logos', stored, project.id)
   return project
 }
 
@@ -85,10 +101,12 @@ export async function duplicateProject(id: string): Promise<ProjectRecord | unde
 
 export async function getLogo(id: string): Promise<Blob | undefined> {
   const db = await dbPromise
-  return db.get('logos', id)
+  const value = await db.get('logos', id)
+  return value && fromStored(value)
 }
 
 export async function putLogo(id: string, blob: Blob): Promise<void> {
+  const stored = await toStored(blob)
   const db = await dbPromise
-  await db.put('logos', blob, id)
+  await db.put('logos', stored, id)
 }

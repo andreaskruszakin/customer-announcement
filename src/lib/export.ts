@@ -1,7 +1,8 @@
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer'
 import type { PreparedLogo } from './logo'
-import { renderFrame } from './render'
-import { FPS, FRAME_COUNT, type Format, type Settings } from './types'
+import { prepareBrand, renderFrame } from './render'
+import { POSTER_TIME } from './timeline'
+import { FPS, FRAME_COUNT, LOOP_SECONDS, type Format, type Settings } from './types'
 
 export function canExportVideo(): boolean {
   return typeof window !== 'undefined' && 'VideoEncoder' in window && 'VideoFrame' in window
@@ -11,8 +12,8 @@ export function canExportVideo(): boolean {
 const CODECS = ['avc1.640033', 'avc1.64002a', 'avc1.4d0033', 'avc1.42e033']
 
 async function pickConfig(width: number, height: number): Promise<VideoEncoderConfig> {
-  // ~0.15 bits per pixel per frame: crisp for flat logo artwork without bloated files.
-  const bitrate = Math.round(width * height * FPS * 0.15)
+  // ~0.1 bits per pixel per frame at 60 fps: crisp for flat artwork and thin ink lines without bloated files.
+  const bitrate = Math.round(width * height * FPS * 0.1)
   for (const codec of CODECS) {
     const config: VideoEncoderConfig = { codec, width, height, bitrate, framerate: FPS }
     try {
@@ -35,6 +36,7 @@ export async function exportVideo(
   signal?: AbortSignal,
 ): Promise<Blob> {
   const { width, height } = format
+  await prepareBrand()
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
@@ -85,17 +87,18 @@ export async function exportVideo(
   return new Blob([muxer.target.buffer], { type: 'video/mp4' })
 }
 
-export async function renderThumbnail(settings: Settings, logo: PreparedLogo | null): Promise<Blob | null> {
+export async function renderThumbnail(settings: Settings, logo: PreparedLogo | null): Promise<string> {
   const width = 640
   const height = 360
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
   const ctx = canvas.getContext('2d')!
+  await prepareBrand()
   // Render a 1920×1080 composition at a third of the size so it matches the landscape export.
   ctx.scale(width / 1920, height / 1080)
-  renderFrame(ctx, 1920, 1080, 0.5, settings, logo)
-  return new Promise((resolve) => canvas.toBlob((b) => resolve(b), 'image/jpeg', 0.85))
+  renderFrame(ctx, 1920, 1080, POSTER_TIME / LOOP_SECONDS, settings, logo)
+  return canvas.toDataURL('image/jpeg', 0.85)
 }
 
 export function fileNameFor(projectName: string, format: Format): string {
@@ -103,7 +106,7 @@ export function fileNameFor(projectName: string, format: Format): string {
     projectName
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '') || 'logo-loop'
+      .replace(/^-|-$/g, '') || 'announcement'
   return `${slug}-${format.ratio.replace(':', 'x')}-${format.width}x${format.height}.mp4`
 }
 

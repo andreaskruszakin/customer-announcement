@@ -1,24 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Field, Section, Segmented, Slider } from '../components/controls'
+import { Field, Group, Icon, Segmented, SliderRow, Swatches, SwitchRow, TextRow } from '../components/controls'
 import { ExportDialog } from '../components/ExportDialog'
 import { Stage } from '../components/Stage'
+import { PALETTE, SWATCHES, THEMES, nearestPaletteKey, type PaletteKey } from '../lib/brand'
 import { hexToRgb } from '../lib/color'
 import { getLogo, getProject, putLogo, updateProject } from '../lib/db'
 import { canExportVideo, renderThumbnail } from '../lib/export'
-import { ACCEPTED_TYPES, isAcceptedFile, logoPalettes, NEUTRAL_PALETTES, lowContrastShare, prepareLogo, type PreparedLogo } from '../lib/logo'
+import { ACCEPTED_TYPES, isAcceptedFile, lowContrastShare, prepareLogo, type PreparedLogo } from '../lib/logo'
 import { loadSampleLogo, SAMPLE_LOGOS } from '../lib/samples'
-import {
-  FORMATS,
-  getFormat,
-  type CaptionSize,
-  type Palette,
-  type ProjectRecord,
-  type Settings,
-} from '../lib/types'
+import { CUSTOMER_MAX, FORMATS, defaultCaption, getFormat, type CanvasTheme, type LogoTone, type ProjectRecord, type Settings } from '../lib/types'
 
 type SaveState = 'saved' | 'saving' | 'error'
 
+const CURSOR_OPTIONS: (PaletteKey | 'auto')[] = ['auto', ...SWATCHES.filter((k) => k !== 'blue')]
+
+/**
+ * One announcement: the preview on the left, the panel on the right. The panel runs in
+ * the order a person works: the logo, the words, the look, then the sizes to export.
+ */
 export function Editor() {
   const { id } = useParams<{ id: string }>()
   const [project, setProject] = useState<ProjectRecord | null>(null)
@@ -30,6 +30,8 @@ export function Editor() {
   const [logoError, setLogoError] = useState<string | null>(null)
   const [saveState, setSaveState] = useState<SaveState>('saved')
   const [exporting, setExporting] = useState(false)
+  const [allSizes, setAllSizes] = useState(false)
+  const [samplesOpen, setSamplesOpen] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
 
   // ── Load ──
@@ -43,7 +45,6 @@ export function Editor() {
         setNotFound(true)
         return
       }
-      // Prepare the logo before showing anything, so colours are derived in one pass.
       let prepared: PreparedLogo | null = null
       const blob = await getLogo(id)
       if (blob) {
@@ -56,7 +57,7 @@ export function Editor() {
       if (cancelled) return
       setProject(p)
       setLogo(prepared)
-      setSettings(prepared ? withLogoColors(p.settings, prepared) : p.settings)
+      setSettings(p.settings)
       setName(p.name)
       setLogoName(p.logoName)
     })()
@@ -95,19 +96,24 @@ export function Editor() {
   const pendingSave = useRef<(() => void) | null>(null)
   useEffect(() => () => pendingSave.current?.(), [])
 
-  const update = useCallback(<K extends keyof Settings>(key: K, value: Settings[K]) => {
-    setSettings((s) => (s ? { ...s, [key]: value } : s))
+  const patch = useCallback((change: Partial<Settings>) => {
+    setSettings((s) => (s ? { ...s, ...change } : s))
   }, [])
 
-  const scaleLogo = useCallback((delta: number) => {
-    setSettings((s) => (s ? { ...s, logoScale: clamp(s.logoScale + delta, 0.2, 0.6) } : s))
-  }, [])
+  /** The caption follows the customer's name until someone writes their own. */
+  const renameCustomer = (customer: string) => {
+    setSettings((s) => {
+      if (!s) return s
+      const followed = s.caption === defaultCaption(s.customer)
+      return { ...s, customer, caption: followed ? defaultCaption(customer) : s.caption }
+    })
+  }
 
   const handleFile = useCallback(
     async (file: File) => {
       if (!id) return
       if (!isAcceptedFile(file)) {
-        setLogoError('Please choose an SVG or PNG file.')
+        setLogoError('That file type won’t work. Choose an SVG or a PNG.')
         return
       }
       setLogoError(null)
@@ -117,7 +123,7 @@ export function Editor() {
         setLogo(prepared)
         setLogoName(file.name)
         setLogoVersion((v) => v + 1)
-        setSettings((s) => (s ? withLogoColors(s, prepared) : s))
+        setSettings((s) => (s ? { ...s, logoX: 0, logoY: 0 } : s))
       } catch (e) {
         setLogoError((e as Error).message)
       }
@@ -141,7 +147,7 @@ export function Editor() {
   if (notFound) {
     return (
       <div className="centered">
-        <p>This video doesn't exist.</p>
+        <p>This video isn’t on this computer.</p>
         <Link to="/" className="button">
           Back to all videos
         </Link>
@@ -151,41 +157,76 @@ export function Editor() {
   if (!project || !settings) return null
 
   const selectedFormats = FORMATS.filter((f) => settings.formats.includes(f.id))
-  const previewFormat = selectedFormats.find((f) => f.id === settings.previewFormat) ?? selectedFormats[0] ?? getFormat('square')
-
+  const previewFormat = selectedFormats.find((f) => f.id === settings.previewFormat) ?? selectedFormats[0] ?? getFormat('landscape')
+  const stageFormats = allSizes && selectedFormats.length > 1 ? selectedFormats : [previewFormat]
   const exportSupported = canExportVideo()
+
+  const background = hexToRgb(THEMES[settings.canvas].background)
+  const hidden = logo ? lowContrastShare(logo, background) : 0
+  const autoInked = settings.logoTone === 'auto' && hidden > 0.25
+  const hardToSee = settings.logoTone === 'original' && hidden > 0.25
+  const guestAuto = PALETTE[nearestPaletteKey(logo?.brandColors[0] ?? PALETTE.violet)]
+  const moved = settings.logoX !== 0 || settings.logoY !== 0
 
   return (
     <div className="editor">
       <header className="topbar">
         <div className="topbar-left">
-          <Link to="/" className="back-link">
-            ← Videos
+          <Link to="/" className="button ghost icon-only" aria-label="All videos" title="All videos">
+            <Icon name="back" />
           </Link>
-          <input
-            className="title-input"
-            value={name}
-            maxLength={80}
-            onChange={(e) => setName(e.target.value)}
-            aria-label="Video name"
-          />
-          <span className={`save-state ${saveState}`}>
-            {saveState === 'saving' ? 'Saving…' : saveState === 'error' ? 'Not saved' : 'Saved'}
+          <input className="title-input" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} aria-label="Video name" />
+          <span className={`save-state ${saveState}`} role="status">
+            {saveState === 'saving' ? 'Saving' : saveState === 'error' ? 'Not saved' : 'Saved on this computer'}
           </span>
         </div>
         <button
           className="button primary"
           disabled={!logo || selectedFormats.length === 0 || !exportSupported}
-          title={!exportSupported ? 'Video export needs a recent version of Chrome, Edge or Safari' : undefined}
+          title={!exportSupported ? 'Video export needs a recent Chrome, Edge or Safari' : undefined}
           onClick={() => setExporting(true)}
         >
-          Export {selectedFormats.length > 1 ? `${selectedFormats.length} videos` : 'video'}
+          {selectedFormats.length > 1 ? `Export ${selectedFormats.length} videos` : 'Export video'}
         </button>
       </header>
 
       <div className="editor-body">
-        <aside className="sidebar">
-          <Section title="Logo">
+        <main className="editor-main">
+          <div className="format-tabs">
+            <div className="tabs" role="tablist" aria-label="Preview size">
+              {selectedFormats.length === 0 ? (
+                <span className="muted">Choose a size to export and it previews here</span>
+              ) : (
+                selectedFormats.map((f) => (
+                  <button
+                    key={f.id}
+                    role="tab"
+                    aria-selected={!allSizes && f.id === previewFormat.id}
+                    onClick={() => {
+                      setAllSizes(false)
+                      patch({ previewFormat: f.id })
+                    }}
+                  >
+                    <RatioIcon w={f.width} h={f.height} />
+                    {f.ratio}
+                  </button>
+                ))
+              )}
+              {selectedFormats.length > 1 && (
+                <button role="tab" aria-selected={allSizes} onClick={() => setAllSizes(true)}>
+                  All sizes
+                </button>
+              )}
+            </div>
+            <span className="muted tabular">
+              {allSizes ? `${selectedFormats.length} sizes, one clock` : `${previewFormat.label}, ${previewFormat.width} × ${previewFormat.height}`}
+            </span>
+          </div>
+          <Stage settings={settings} logo={logo} formats={stageFormats} onChange={patch} onDropFile={handleFile} />
+        </main>
+
+        <aside className="panel dialkit-root" data-theme="light" aria-label="Settings">
+          <Group title="Logo">
             <input
               ref={fileInput}
               type="file"
@@ -211,142 +252,128 @@ export function Editor() {
               </div>
             ) : (
               <button className="dropzone" onClick={() => fileInput.current?.click()}>
-                <strong>Upload logo</strong>
-                <span>SVG or PNG · or drop it on the preview</span>
+                <strong>Choose the customer’s logo</strong>
+                <span>SVG or PNG, or drop it on the preview</span>
               </button>
             )}
             {SAMPLE_LOGOS.length > 0 && (
-              <select
-                className="input"
-                aria-label="Use a sample logo"
-                value=""
-                onChange={(e) => handleSample(e.target.value)}
-              >
-                <option value="" disabled>
-                  Use a sample logo…
-                </option>
-                {SAMPLE_LOGOS.map((s) => (
-                  <option key={s.fileName} value={s.fileName}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
+              <div className="samples">
+                <button className="disclosure" aria-expanded={samplesOpen} onClick={() => setSamplesOpen((v) => !v)}>
+                  Try a sample logo
+                </button>
+                {samplesOpen && (
+                  <div className="sample-grid">
+                    {SAMPLE_LOGOS.map((s) => (
+                      <button key={s.fileName} className="sample" title={s.name} aria-label={s.name} onClick={() => handleSample(s.fileName)}>
+                        <img src={s.url} alt="" />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             )}
-            {logoError && <p className="error small">{logoError}</p>}
-            {logo?.isOpaque && (
-              <p className="notice">
-                This image has a solid background. A transparent PNG or SVG will look much better.
-              </p>
-            )}
+            {logoError && <p className="notice error">{logoError}</p>}
+            {logo?.isOpaque && <p className="notice">This image has a solid background, so it shows as a box. Ask for a transparent PNG or an SVG.</p>}
 
-            <Field label="Size">
-              <Slider
-                value={settings.logoScale}
-                min={0.2}
-                max={0.6}
-                onChange={(v) => update('logoScale', v)}
-                format={(v) => `${Math.round(((v - 0.2) / 0.4) * 100)}%`}
-                disabled={!logo}
+            <SliderRow label="Size" value={settings.logoScale} min={0.2} max={0.6} onChange={(v) => patch({ logoScale: v })} />
+            <Field
+              label="Colours"
+              hint={
+                autoInked
+                  ? 'Shown in one colour, because its own colours would vanish into the canvas.'
+                  : hardToSee
+                    ? 'Part of this logo is hard to see on this canvas. Try One colour, or the other canvas.'
+                    : undefined
+              }
+            >
+              <Segmented<LogoTone>
+                label="Logo colours"
+                value={settings.logoTone}
+                onChange={(v) => patch({ logoTone: v })}
+                options={[
+                  { value: 'auto', label: 'Auto' },
+                  { value: 'original', label: 'Its own' },
+                  { value: 'ink', label: 'One colour' },
+                ]}
               />
             </Field>
-          </Section>
+            {moved && (
+              <button className="button small ghost" onClick={() => patch({ logoX: 0, logoY: 0 })}>
+                <Icon name="center" />
+                Back to the centre
+              </button>
+            )}
+          </Group>
 
-          <Section title="Caption">
-            <Field label="Text" hint="Optional. Keep it short — one line.">
-              <input
-                className="input"
-                placeholder="e.g. Welcome, Acme!"
-                value={settings.captionText}
-                maxLength={48}
-                onChange={(e) => update('captionText', e.target.value)}
+          <Group title="Words">
+            <TextRow label="Customer" value={settings.customer} max={CUSTOMER_MAX} placeholder="Acme" onChange={renameCustomer} />
+            <TextRow label="Note" value={settings.note} max={22} placeholder="No note" onChange={(v) => patch({ note: v })} />
+            <TextRow label="Caption" value={settings.caption} max={64} placeholder="No caption" onChange={(v) => patch({ caption: v })} />
+          </Group>
+
+          <Group
+            title="Look"
+            aside={
+              <button className="button small ghost" onClick={() => patch({ seed: (settings.seed % 99) + 1 })} title="Draw every line again, a little differently">
+                <Icon name="redraw" />
+                Redraw
+              </button>
+            }
+          >
+            <Field label="Canvas">
+              <Segmented<CanvasTheme>
+                label="Canvas"
+                value={settings.canvas}
+                onChange={(v) => patch({ canvas: v })}
+                options={[
+                  { value: 'light', label: 'Light' },
+                  { value: 'dark', label: 'Dark' },
+                ]}
               />
             </Field>
-            {settings.captionText.trim() && (
-              <Field label="Size">
-                <Segmented<CaptionSize>
-                  value={settings.captionSize}
-                  onChange={(v) => update('captionSize', v)}
-                  options={[
-                    { value: 'small', label: 'Small' },
-                    { value: 'medium', label: 'Medium' },
-                    { value: 'large', label: 'Large' },
-                  ]}
-                />
-              </Field>
-            )}
-          </Section>
+            <Field label="Note colour">
+              <Swatches<PaletteKey> label="Note colour" value={settings.noteColor} options={SWATCHES} onChange={(v) => patch({ noteColor: v })} />
+            </Field>
+            <Field label="Customer’s cursor">
+              <Swatches<PaletteKey | 'auto'> label="Customer’s cursor colour" value={settings.cursorColor} options={CURSOR_OPTIONS} auto={guestAuto} onChange={(v) => patch({ cursorColor: v })} />
+            </Field>
+            <SwitchRow label="Dot grid" checked={settings.grid} onChange={(v) => patch({ grid: v })} />
+          </Group>
 
-          <Section title="Export sizes" aside={<span className="muted small">{selectedFormats.length} selected</span>}>
+          <Group title="Sizes to export">
             <div className="formats">
               {FORMATS.map((f) => {
                 const checked = settings.formats.includes(f.id)
                 return (
-                  <label key={f.id} className={`format ${checked ? 'checked' : ''}`}>
+                  <label key={f.id} className="format">
                     <input
                       type="checkbox"
                       checked={checked}
-                      onChange={() =>
-                        update('formats', checked ? settings.formats.filter((x) => x !== f.id) : [...settings.formats, f.id])
-                      }
+                      onChange={() => patch({ formats: checked ? settings.formats.filter((x) => x !== f.id) : [...settings.formats, f.id] })}
                     />
                     <RatioIcon w={f.width} h={f.height} />
                     <span className="format-text">
                       <span className="format-title">
                         {f.label} <span className="muted">{f.ratio}</span>
                       </span>
-                      <span className="format-use">
-                        {f.width}×{f.height} · {f.use}
-                      </span>
+                      <span className="format-use">{f.use}</span>
                     </span>
                   </label>
                 )
               })}
             </div>
-            {!exportSupported && (
-              <p className="notice">Video export needs a recent version of Chrome, Edge or Safari.</p>
-            )}
-          </Section>
+            {!exportSupported && <p className="notice">Video export needs a recent Chrome, Edge or Safari.</p>}
+          </Group>
         </aside>
-
-        <main className="editor-main">
-          <div className="format-tabs" role="tablist">
-            {selectedFormats.length === 0 ? (
-              <span className="muted small">Select an export size to preview it</span>
-            ) : (
-              selectedFormats.map((f) => (
-                <button
-                  key={f.id}
-                  role="tab"
-                  aria-selected={f.id === previewFormat.id}
-                  className={f.id === previewFormat.id ? 'active' : ''}
-                  onClick={() => update('previewFormat', f.id)}
-                >
-                  <RatioIcon w={f.width} h={f.height} />
-                  {f.ratio}
-                  {f.id === 'landscape-hd' ? ' (small)' : ''}
-                </button>
-              ))
-            )}
-          </div>
-          <Stage settings={settings} logo={logo} format={previewFormat} onScaleLogo={scaleLogo} onDropFile={handleFile} />
-        </main>
       </div>
 
-      {exporting && (
-        <ExportDialog
-          projectName={name}
-          settings={settings}
-          logo={logo}
-          formats={selectedFormats}
-          onClose={() => setExporting(false)}
-        />
-      )}
+      {exporting && <ExportDialog projectName={name} settings={settings} logo={logo} formats={selectedFormats} onClose={() => setExporting(false)} />}
     </div>
   )
 }
 
 function RatioIcon({ w, h }: { w: number; h: number }) {
-  const max = 16
+  const max = 14
   const s = max / Math.max(w, h)
   return (
     <span className="ratio-icon" aria-hidden>
@@ -370,20 +397,4 @@ function LogoThumb({ logo }: { logo: PreparedLogo }) {
     ctx.drawImage(logo.image, (size - w) / 2, (size - h) / 2, w, h)
   }, [logo])
   return <canvas ref={ref} />
-}
-
-/**
- * Background colours always come from the logo. Takes the first logo-derived palette
- * the logo stays clearly visible on (e.g. a white logo gets a dark background).
- */
-function withLogoColors(settings: Settings, logo: PreparedLogo): Settings {
-  const candidates = [...logoPalettes(logo), ...NEUTRAL_PALETTES]
-  const readable = (p: Palette) =>
-    Math.max(lowContrastShare(logo, hexToRgb(p.bgColor)), lowContrastShare(logo, hexToRgb(p.bgColor2))) < 0.2
-  const palette = candidates.find(readable) ?? candidates[0]
-  return { ...settings, bgColor: palette.bgColor, bgColor2: palette.bgColor2, accentColor: palette.accentColor }
-}
-
-function clamp(v: number, min: number, max: number) {
-  return Math.max(min, Math.min(max, v))
 }

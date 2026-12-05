@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
+import { Icon } from './controls'
 
 export function Modal({
   title,
@@ -26,8 +27,8 @@ export function Modal({
       <div className="modal" role="dialog" aria-modal="true" aria-label={title} style={{ width }}>
         <div className="modal-header">
           <h2>{title}</h2>
-          <button className="icon-button" onClick={onClose} aria-label="Close">
-            ×
+          <button className="button ghost icon-only" onClick={onClose} aria-label="Close">
+            <Icon name="close" />
           </button>
         </div>
         <div className="modal-body">{children}</div>
